@@ -1,0 +1,45 @@
+name: 同步博客最新文章
+
+on:
+  schedule:
+    # 每天北京时间 09:00（UTC 01:00）检查一次博客 RSS
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-blog-posts
+  cancel-in-progress: false
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout profile repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sync latest posts from blog RSS
+        run: node scripts/sync-blog-posts.mjs
+        env:
+          BLOG_RSS_URL: https://wumingshi271.github.io/Personal-Blog/rss.xml
+          BLOG_MAX_POSTS: "5"
+          BLOG_TIMEZONE: Asia/Shanghai
+
+      - name: Commit and push if README changed
+        run: |
+          if git diff --quiet README.md; then
+            echo "No README changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "docs(profile): 同步最新博客文章"
+          git push
